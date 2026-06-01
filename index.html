@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TIC TAC TOE // NEON GRID</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --black:     #050a08;
+      --neon-green:#00ff88;
+      --neon-blue: #00cfff;
+      --neon-pink: #ff2d78;
+      --dim-green: #00ff8844;
+      --dim-blue:  #00cfff33;
+      --glow-g:    0 0 8px #00ff88, 0 0 24px #00ff8888;
+      --glow-b:    0 0 8px #00cfff, 0 0 24px #00cfff88;
+      --glow-p:    0 0 8px #ff2d78, 0 0 24px #ff2d7888;
+      --font-main: 'Orbitron', sans-serif;
+      --font-mono: 'Share Tech Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--black);
+      color: var(--neon-green);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Animated scanlines */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,255,136,0.03) 2px,
+        rgba(0,255,136,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 100;
+      animation: scanline 8s linear infinite;
+    }
+
+    @keyframes scanline {
+      0%   { background-position-y: 0; }
+      100% { background-position-y: 200px; }
+    }
+
+    /* Grid background */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,207,255,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,207,255,0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 20px;
+    }
+
+    /* Title */
+    .title {
+      text-align: center;
+    }
+    .title h1 {
+      font-size: clamp(1.8rem, 5vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--neon-green);
+      text-shadow: var(--glow-g);
+      animation: flicker 6s infinite;
+    }
+    .title .sub {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--neon-blue);
+      letter-spacing: 0.4em;
+      text-shadow: var(--glow-b);
+      margin-top: 4px;
+    }
+
+    @keyframes flicker {
+      0%,19%,21%,23%,25%,54%,56%,100% { opacity: 1; }
+      20%,22%,24%,55% { opacity: 0.7; }
+    }
+
+    /* Score board */
+    .scoreboard {
+      display: flex;
+      gap: 24px;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      letter-spacing: 0.15em;
+    }
+    .score-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 20px;
+      border: 1px solid;
+      position: relative;
+    }
+    .score-item.p1 {
+      border-color: var(--neon-green);
+      box-shadow: inset 0 0 12px var(--dim-green), var(--glow-g);
+      color: var(--neon-green);
+    }
+    .score-item.p2 {
+      border-color: var(--neon-blue);
+      box-shadow: inset 0 0 12px var(--dim-blue), var(--glow-b);
+      color: var(--neon-blue);
+    }
+    .score-item .score-label { font-size: 0.65rem; opacity: 0.7; }
+    .score-item .score-val   { font-size: 1.6rem; font-weight: bold; }
+    .score-item .score-emoji { font-size: 1.2rem; }
+
+    .draws-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 0.1em;
+    }
+    .draws-box .draw-val { font-size: 1.2rem; }
+
+    /* Status */
+    .status-bar {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: 0.2em;
+      text-align: center;
+      min-height: 28px;
+      transition: color 0.3s;
+    }
+    .status-bar.green { color: var(--neon-green); text-shadow: var(--glow-g); }
+    .status-bar.blue  { color: var(--neon-blue);  text-shadow: var(--glow-b); }
+    .status-bar.win   { color: var(--neon-pink);   text-shadow: var(--glow-p); animation: pulse 0.6s infinite alternate; }
+
+    @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+
+    /* Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 6px;
+      background: rgba(0,207,255,0.06);
+      border: 1px solid rgba(0,207,255,0.25);
+      box-shadow: 0 0 30px rgba(0,207,255,0.15), inset 0 0 30px rgba(0,0,0,0.5);
+      position: relative;
+    }
+
+    .cell {
+      width: clamp(90px, 22vw, 130px);
+      height: clamp(90px, 22vw, 130px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(2.8rem, 7vw, 4.2rem);
+      cursor: pointer;
+      background: rgba(5,10,8,0.85);
+      border: 1px solid rgba(0,255,136,0.12);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .cell:hover:not(.taken) {
+      background: rgba(0,255,136,0.07);
+      border-color: rgba(0,255,136,0.4);
+      transform: scale(1.04);
+    }
+
+    .cell.taken { cursor: not-allowed; }
+
+    .cell.p1 { animation: popIn 0.25s cubic-bezier(0.34,1.56,0.64,1); }
+    .cell.p2 { animation: popIn 0.25s cubic-bezier(0.34,1.56,0.64,1); }
+
+    @keyframes popIn {
+      0%  { transform: scale(0.4) rotate(-15deg); opacity: 0; }
+      100%{ transform: scale(1)   rotate(0deg);   opacity: 1; }
+    }
+
+    .cell.winner-cell {
+      background: rgba(255,45,120,0.12);
+      border-color: var(--neon-pink);
+      box-shadow: inset 0 0 16px rgba(255,45,120,0.25), var(--glow-p);
+      animation: winPop 0.4s ease forwards;
+    }
+
+    @keyframes winPop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.1); }
+      100% { transform: scale(1.05); }
+    }
+
+    /* Corner decorations on board */
+    .board-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--neon-blue);
+      border-style: solid;
+    }
+    .board-corner.tl { top:-1px; left:-1px;  border-width: 2px 0 0 2px; }
+    .board-corner.tr { top:-1px; right:-1px; border-width: 2px 2px 0 0; }
+    .board-corner.bl { bottom:-1px; left:-1px;  border-width: 0 0 2px 2px; }
+    .board-corner.br { bottom:-1px; right:-1px; border-width: 0 2px 2px 0; }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: 14px;
+    }
+
+    .btn {
+      font-family: var(--font-main);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 10px 22px;
+      border: 1px solid;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: currentColor;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .btn:hover::before { opacity: 0.12; }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-green {
+      color: var(--neon-green);
+      border-color: var(--neon-green);
+      box-shadow: var(--glow-g);
+    }
+    .btn-blue {
+      color: var(--neon-blue);
+      border-color: var(--neon-blue);
+      box-shadow: var(--glow-b);
+    }
+
+    /* Turn indicator strip */
+    .turn-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      opacity: 0.7;
+    }
+    .turn-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--neon-green);
+      box-shadow: var(--glow-g);
+      animation: blink 1s infinite;
+    }
+    .turn-dot.blue-dot {
+      background: var(--neon-blue);
+      box-shadow: var(--glow-b);
+    }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+
+    /* Overlay for win/draw */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      background: rgba(5,10,8,0.82);
+      backdrop-filter: blur(6px);
+    }
+    .overlay.show { display: flex; }
+
+    .overlay-box {
+      border: 1px solid var(--neon-pink);
+      padding: 40px 60px;
+      text-align: center;
+      box-shadow: var(--glow-p), inset 0 0 40px rgba(255,45,120,0.08);
+      position: relative;
+      animation: slideUp 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(40px) scale(0.9); opacity: 0; }
+      to   { transform: translateY(0)    scale(1);   opacity: 1; }
+    }
+
+    .overlay-emoji { font-size: 4rem; margin-bottom: 12px; }
+    .overlay-title {
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: 0.25em;
+      color: var(--neon-pink);
+      text-shadow: var(--glow-p);
+      margin-bottom: 8px;
+    }
+    .overlay-sub {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.5);
+      letter-spacing: 0.15em;
+      margin-bottom: 28px;
+    }
+
+    /* Responsive */
+    @media (max-width: 420px) {
+      .scoreboard { gap: 12px; }
+      .score-item { padding: 8px 14px; }
+      .btn { padding: 8px 14px; font-size: 0.65rem; }
+      .overlay-box { padding: 28px 32px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <!-- Title -->
+  <div class="title">
+    <h1>TIC TAC TOE</h1>
+    <div class="sub">&gt;&gt; NEON GRID // PVP ARENA &lt;&lt;</div>
+  </div>
+
+  <!-- Scoreboard -->
+  <div class="scoreboard">
+    <div class="score-item p1">
+      <span class="score-emoji">🐉</span>
+      <span class="score-label">PLAYER 1</span>
+      <span class="score-val" id="score1">0</span>
+    </div>
+    <div class="draws-box">
+      <span class="score-label">DRAWS</span>
+      <span class="draw-val" id="draws">0</span>
+    </div>
+    <div class="score-item p2">
+      <span class="score-emoji">👾</span>
+      <span class="score-label">PLAYER 2</span>
+      <span class="score-val" id="score2">0</span>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar green" id="status">🐉 PLAYER 1's TURN</div>
+
+  <!-- Board -->
+  <div class="board" id="board">
+    <div class="board-corner tl"></div>
+    <div class="board-corner tr"></div>
+    <div class="board-corner bl"></div>
+    <div class="board-corner br"></div>
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+
+  <!-- Turn strip -->
+  <div class="turn-strip">
+    <div class="turn-dot" id="turn-dot"></div>
+    <span id="turn-label">ROUND 1 — MAKE YOUR MOVE</span>
+  </div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn btn-green" id="btn-reset">⟳ NEW ROUND</button>
+    <button class="btn btn-blue"  id="btn-clear">✕ RESET ALL</button>
+  </div>
+</div>
+
+<!-- Win/Draw Overlay -->
+<div class="overlay" id="overlay">
+  <div class="overlay-box">
+    <div class="overlay-emoji" id="overlay-emoji"></div>
+    <div class="overlay-title"  id="overlay-title"></div>
+    <div class="overlay-sub"   id="overlay-sub"></div>
+    <button class="btn btn-green" id="overlay-btn">▶ PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+  const WINS = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  const P = {
+    1: { emoji: '🐉', label: 'PLAYER 1', cls: 'p1', status: 'green' },
+    2: { emoji: '👾', label: 'PLAYER 2', cls: 'p2', status: 'blue'  }
+  };
+
+  let board, current, gameOver, scores, draws, round;
+
+  const $ = id => document.getElementById(id);
+  const cells = document.querySelectorAll('.cell');
+
+  function init(fullReset = false) {
+    board    = Array(9).fill(null);
+    current  = 1;
+    gameOver = false;
+    round    = fullReset ? 1 : (round || 1);
+    if (fullReset) { scores = {1:0, 2:0}; draws = 0; round = 1; }
+
+    cells.forEach(c => {
+      c.textContent = '';
+      c.className   = 'cell';
+    });
+
+    updateStatus();
+    $('overlay').classList.remove('show');
+    $('score1').textContent = scores[1];
+    $('score2').textContent = scores[2];
+    $('draws').textContent  = draws;
+    $('turn-label').textContent = `ROUND ${round} — MAKE YOUR MOVE`;
+  }
+
+  function updateStatus() {
+    const s  = $('status');
+    const dot = $('turn-dot');
+    s.textContent = `${P[current].emoji} ${P[current].label}'s TURN`;
+    s.className   = `status-bar ${P[current].status}`;
+    dot.className = current === 1 ? 'turn-dot' : 'turn-dot blue-dot';
+  }
+
+  function checkWin() {
+    for (const [a,b,c] of WINS) {
+      if (board[a] && board[a] === board[b] && board[b] === board[c]) {
+        return [a,b,c];
+      }
+    }
+    return null;
+  }
+
+  function showOverlay(type, player) {
+    const o = $('overlay');
+    if (type === 'win') {
+      $('overlay-emoji').textContent = P[player].emoji + ' 🏆';
+      $('overlay-title').textContent = `${P[player].label} WINS!`;
+      $('overlay-sub').textContent   = `ROUND ${round} COMPLETE`;
+    } else {
+      $('overlay-emoji').textContent = '🤝';
+      $('overlay-title').textContent = `STALEMATE`;
+      $('overlay-sub').textContent   = `NOBODY WINS THIS ROUND`;
+    }
+    o.classList.add('show');
+  }
+
+  cells.forEach(cell => {
+    cell.addEventListener('click', () => {
+      const i = +cell.dataset.index;
+      if (gameOver || board[i]) return;
+
+      board[i]          = current;
+      cell.textContent  = P[current].emoji;
+      cell.classList.add('taken', P[current].cls);
+
+      const win = checkWin();
+      if (win) {
+        gameOver = true;
+        win.forEach(idx => cells[idx].classList.add('winner-cell'));
+        scores[current]++;
+        round++;
+        setTimeout(() => showOverlay('win', current), 400);
+        return;
+      }
+
+      if (board.every(Boolean)) {
+        gameOver = true;
+        draws++;
+        round++;
+        setTimeout(() => showOverlay('draw'), 400);
+        return;
+      }
+
+      current = current === 1 ? 2 : 1;
+      updateStatus();
+    });
+  });
+
+  $('btn-reset').addEventListener('click',  () => init(false));
+  $('btn-clear').addEventListener('click',  () => init(true));
+  $('overlay-btn').addEventListener('click',() => init(false));
+
+  // Kick off
+  scores = {1:0, 2:0};
+  draws  = 0;
+  round  = 1;
+  init();
+</script>
+</body>
+</html>
